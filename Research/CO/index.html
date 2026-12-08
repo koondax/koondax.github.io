@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Freeform Illumination Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE  scientific, confident, for a conference audience: precise and calm
+   IDEA   a darkened optics lab bench: a lamp (source f), a freeform reflector, a screen where the picture appears (target g)
+   PICTURE the live lab: source -> computed mapping -> 3D reflector u lighting a screen with the ray-traced picture
+   COLOUR  night ground #0a0e17; f blue #5b8fd6, m green #9bc45a, g red #e0605a (the group's own figure colours); light = warm white
+   TYPE    Space Grotesk 700 for titles + Inter for text
+   LAYOUT  laptop: title and problem text, controls, then three small panels left and the large 3D scene right; phone: all stacked */
+:root{color-scheme:dark;--bg:#0a0e17;--panel:#111827;--line:#243049;--ink:#e9edf5;--mute:#9ba7bd;--f:#5b8fd6;--m:#9bc45a;--g:#e0605a;--light:#fff4dc}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;line-height:1.08;margin:0}
+h1{font-size:clamp(32px,4.6vw,52px);text-wrap:balance}
+h2{font-size:clamp(26px,3vw,36px);text-wrap:balance;margin-bottom:14px}
+h3{font-size:18px;margin-bottom:6px}
+p{margin:0 0 12px;max-width:72ch}
+a{color:#9cc3ff}
+.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:flex-end;justify-content:space-between;margin-bottom:18px}
+.top>div:first-child{flex:1 1 560px}
+.org{flex:none;font-size:14px;color:var(--mute);text-align:right;line-height:1.45}
+.org b{color:var(--ink);font-weight:600}
+.intro{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 40px;margin-bottom:26px}
+.intro p{font-size:16.5px}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:14px}
+.ctrl label,.lawc label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+select,input[type=text]{font:16px Inter,sans-serif;color:var(--ink);background:#0b1220;border:1px solid #33415e;border-radius:8px;height:44px;padding:0 10px}
+input[type=text]{width:9em}
+input[type=range]{accent-color:var(--g);width:140px;height:44px}
+button{font:600 15px Inter,sans-serif;height:44px;padding:0 16px;border-radius:8px;border:1px solid #33415e;background:#18223a;color:var(--ink);cursor:pointer}
+button.go{background:var(--g);border-color:var(--g);color:#fff}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--light);outline-offset:2px}
+.prog{flex:1 1 200px;font-size:13px;color:var(--mute)}
+.bar{height:6px;background:#1c2740;border-radius:3px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--f),var(--m),var(--g))}
+.lab{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.85fr);gap:14px}
+.col{display:grid;gap:14px}
+.pane{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 12px 10px;display:flex;flex-direction:column}
+.pane h3{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}
+.pane h3 em{font-style:normal;font-family:Inter;font-size:13px;color:var(--mute);font-weight:400}
+.sw{width:11px;height:11px;border-radius:3px;display:inline-block;flex:none}
+.fig{position:relative;min-height:150px;flex:1}
+.col .fig{aspect-ratio:2/1}
+.fig>canvas,.fig>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.big .fig{min-height:480px}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.nums{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;margin-top:6px}
+.nums b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.leg{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:13px;color:var(--mute);margin-top:8px}
+.cbar{display:inline-block;width:120px;height:10px;border-radius:2px;background:linear-gradient(90deg,#1d2b55,#3f6fb0,#5fb3a5,#c9e27a,#fff1b8);vertical-align:middle;margin:0 6px}
+.sys{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(20px,4vw,44px);align-items:start}
+.figs{display:grid;gap:12px;position:sticky;top:20px}
+.figs .card{margin:0}
+.leg16{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;margin:6px 0 18px;color:var(--ink);font-size:15px}
+.leg16 span{display:inline-flex;align-items:center;gap:8px}
+.grid16{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.g16in{display:grid;grid-template-columns:2.2em repeat(4,minmax(0,1fr));gap:6px 0;min-width:440px}
+.g16in .ch{font-size:13px;color:var(--mute);text-align:center;line-height:1.25;align-self:end}
+.g16in .rh{grid-column:1;display:grid;grid-template-rows:1fr 1fr}
+.g16in .rh span{writing-mode:vertical-rl;transform:rotate(180deg);font-size:13px;color:var(--mute);text-align:center;justify-self:center}
+.g16in figure{grid-column:2/6;margin:0}
+.two{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center}
+.card{background:#fff;border-radius:12px;padding:10px}
+.card img{display:block;width:100%;height:auto}
+.eq{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--g);border-radius:10px;padding:10px 16px;margin:12px 0;overflow-x:auto}
+.alt{background:#0d1320;border-block:1px solid var(--line)}
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.duo .fig{min-height:120px;aspect-ratio:3/2}
+.meter{font-family:"Space Grotesk";font-size:clamp(28px,4vw,40px);font-variant-numeric:tabular-nums}
+.lawc{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:8px}
+.lawc output{font-variant-numeric:tabular-nums;color:var(--ink)}
+.lawfig{min-height:340px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:500}
+.scroll{overflow-x:auto}
+footer{color:var(--mute);font-size:14px}
+@media(max-width:900px){.lab,.two,.intro,.sys,.grid16{grid-template-columns:minmax(0,1fr)}.figs{position:static}.big .fig{min-height:0;aspect-ratio:1/1}.org{text-align:left}}
+@media(max-width:600px){.duo{grid-template-columns:minmax(0,1fr)}input[type=range]{width:110px}table{font-size:13px}th,td{padding:6px 4px}}
+</style>
+<script>window.MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']]},svg:{fontCache:'global'}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+</head>
+<body>
+
+<section class="band">
+<div class="wrap">
+  <div class="top">
+    <div><h1>Inverse design of illumination optics</h1></div>
+    <div class="org"><b>Computational Optics group</b><br>Department of Mathematics and Computer Science<br>Eindhoven University of Technology (TU/e)</div>
+  </div>
+
+  <div class="intro">
+    <div>
+      <h2>The inverse problem: move light, not pixels</h2>
+      <p>Freeform lenses and mirrors (non-spherical, no symmetry) give precise control of light in lighting, semiconductor lithography, health and sensing. The design question runs backwards: the light source and the desired picture are given, the optic is unknown.</p>
+    </div>
+    <div>
+      <p>Light leaves a source domain $\mathcal S$ with intensity $f:\mathcal S\to\mathbb R^+$ and must arrive on a target $\mathcal T$ with intensity $g:\mathcal T\to\mathbb R^+$. We look for the <b>optical map</b> $\boldsymbol m:\mathcal S\to\mathcal T$ telling where each ray lands, and the <b>optical surface</b> $u:\mathcal S\to\mathbb R$ that realises it.</p>
+      <p>Two principles fix both: conservation of energy, and the laws of geometrical optics. The result is a problem of optimal transport. Try it below: pick a picture, and the solver designs a freeform reflector that paints it on a screen.</p>
+    </div>
+  </div>
+
+  <div class="ctrl" role="group" aria-label="Lab controls">
+    <label for="src">Light source $f$
+      <select id="src"><option value="uni">Uniform beam</option><option value="gau">Gaussian LED</option><option value="two">Two-peak lamp</option></select></label>
+    <label for="tgt">Target picture $g$
+      <select id="tgt"><option value="tue">TU/e logo</option><option value="text">Your text</option><option value="spots">Three spots</option><option value="ring">Ring</option><option value="img">Upload image…</option></select></label>
+    <label for="txt" id="txtl" hidden>Text<input type="text" id="txt" value="IIT KGP" maxlength="10"></label>
+    <input type="file" id="file" accept="image/*" hidden>
+    <label for="con">Contrast <input type="range" id="con" min="0.05" max="0.8" step="0.05" value="0.7"></label>
+    <button class="go" id="run">Design optics</button>
+    <div class="prog" aria-live="polite"><span id="stat">Ready</span><div class="bar"><i id="barf"></i></div></div>
+  </div>
+
+  <div class="lab">
+    <div class="col">
+      <div class="pane">
+        <h3><span class="sw" style="background:var(--f)"></span>Source $f$ on $\mathcal S$ <em>drag a patch $\mathcal A$</em></h3>
+        <div class="fig"><canvas id="cS" aria-label="Source intensity; drag to select a patch"></canvas></div>
+        <div class="nums"><span>Energy in $\mathcal A$: <b id="eA">–</b></span></div>
+      </div>
+      <div class="pane">
+        <h3><span class="sw" style="background:var(--m)"></span>Mapping $\boldsymbol m$ over target $g$</h3>
+        <div class="fig"><canvas id="cM" aria-label="Target intensity with the computed mapping as a deformed grid"></canvas></div>
+        <div class="nums"><span>Energy in $\boldsymbol m(\mathcal A)$: <b id="eMA">–</b></span></div>
+      </div>
+      <div class="pane">
+        <h3><span class="sw" style="background:var(--light)"></span>Ray-traced screen <em>head-on view</em></h3>
+        <div class="fig"><canvas id="cR" aria-label="Ray-traced irradiance on the screen"></canvas></div>
+        <div class="nums"><span>Light on screen: <b id="eR">–</b></span><span>Rays: <b id="nR">–</b></span></div>
+      </div>
+    </div>
+    <div class="pane big">
+      <h3>Computed reflector $z=u(\boldsymbol x)$ and screen <em>drag to rotate, scroll or pinch to zoom</em></h3>
+      <div class="fig"><canvas id="c3" aria-label="3D view of the computed reflector, rays and the screen with the ray-traced picture"></canvas></div>
+      <div class="leg">
+        <span>$u$ <span id="uLo">min</span><span class="cbar"></span><span id="uHi">max</span></span>
+        <span><span style="color:var(--f)">■</span> source aperture $\mathcal S$</span>
+        <span><span style="color:var(--light)">■</span> incoming rays</span>
+        <span><span style="color:var(--g)">■</span> reflected rays</span>
+        <button id="reset3" style="height:36px">Reset view</button>
+      </div>
+      <p class="note">A parallel beam hits the freeform mirror and is reflected onto a far-field screen. The surface is the potential $u$ found by the solver (heights drawn ×2.5, distance to the screen not to scale); reflected directions are computed from $\nabla u$ with the law of reflection, and the screen shows the resulting ray-traced intensity.</p>
+    </div>
+  </div>
+  <p class="note">Live demo in your browser: 6,144 source cells, 7,200 target cells, about 220,000 traced rays. The green grid is the image of a regular grid on the source under $\boldsymbol m$; the green curve is $\boldsymbol m(\partial\mathcal S)$.</p>
+</div>
+</section>
+
+<section class="band alt">
+<div class="wrap two">
+  <div>
+    <h2>Energy conservation gives a Jacobian equation</h2>
+    <p>No light is lost, so for every patch $\mathcal A\subset\mathcal S$ the energy leaving $\mathcal A$ equals the energy arriving in $\boldsymbol m(\mathcal A)$:</p>
+    <div class="eq">$$\int_{\mathcal A} f(\boldsymbol x)\,\mathrm d\boldsymbol x=\int_{\boldsymbol m(\mathcal A)} g(\boldsymbol y)\,\mathrm d\boldsymbol y=\int_{\mathcal A} g(\boldsymbol m(\boldsymbol x))\,|\det \mathrm D\boldsymbol m|\,\mathrm d\boldsymbol x .$$</div>
+    <p>Because $\mathcal A$ is arbitrary, the integrands agree:</p>
+    <div class="eq">$$g(\boldsymbol m)\,\det(\mathrm D\boldsymbol m)=f\quad\text{in }\mathcal S,\qquad \boldsymbol m(\partial\mathcal S)=\partial\mathcal T .$$</div>
+    <p>The boundary condition follows when $\boldsymbol m$ is a homeomorphism onto $\mathcal T$; in optics it is the <i>edge-ray principle</i> (Ries &amp; Rabl): edge rays of the source go to the edge of the target.</p>
+    <p class="note">Try it: drag a patch on the source above. The two energies printed under the first two panels are this identity, evaluated numerically.</p>
+  </div>
+  <div class="pane">
+    <h3>Check pointwise: $f$ against $g(\boldsymbol m)\det \mathrm D\boldsymbol m$</h3>
+    <div class="duo">
+      <div><div class="fig"><canvas id="cF" aria-label="Source density f"></canvas></div><p class="note">$f(\boldsymbol x)$, the lamp</p></div>
+      <div><div class="fig"><canvas id="cJ" aria-label="g of m times det Dm"></canvas></div><p class="note">$g(\boldsymbol m(\boldsymbol x))\det \mathrm D\boldsymbol m(\boldsymbol x)$, from the computed map</p></div>
+    </div>
+    <div class="nums" style="align-items:baseline"><span class="meter" id="res">–</span><span>relative $L^1$ mismatch (interior). Sharp edges are smoothed slightly by the fast solver used here.</span></div>
+  </div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap two">
+  <div>
+    <h2>The laws of optics: reflection and refraction</h2>
+    <p>A ray with unit direction $\hat{\boldsymbol s}$ meets a surface with unit normal $\hat{\boldsymbol n}$ (pointing back towards the incoming light, $c=-\hat{\boldsymbol s}\cdot\hat{\boldsymbol n}=\cos\theta_i$). The outgoing direction $\hat{\boldsymbol t}$ lies in the plane of $\hat{\boldsymbol s}$ and $\hat{\boldsymbol n}$.</p>
+    <h3>Law of reflection (mirrors)</h3>
+    <div class="eq">$$\theta_r=\theta_i,\qquad \hat{\boldsymbol t}=\hat{\boldsymbol s}-2(\hat{\boldsymbol s}\cdot\hat{\boldsymbol n})\,\hat{\boldsymbol n}.$$</div>
+    <h3>Law of refraction, Snell (lenses)</h3>
+    <div class="eq">$$\begin{gathered}n_1\sin\theta_i=n_2\sin\theta_t,\\[4pt] \hat{\boldsymbol t}=\eta\,\hat{\boldsymbol s}+\Big(\eta c-\sqrt{1-\eta^2(1-c^2)}\Big)\hat{\boldsymbol n},\quad \eta=\frac{n_1}{n_2}.\end{gathered}$$</div>
+    <p>If $1-\eta^2(1-c^2)<0$, no refracted ray exists: total internal reflection, for $\theta_i$ above the critical angle $\theta_c=\arcsin(n_2/n_1)$.</p>
+  </div>
+  <div class="pane">
+    <h3>Ray at an interface</h3>
+    <div class="fig lawfig"><svg id="law" role="img" aria-label="Incident, reflected and refracted rays at an interface"></svg></div>
+    <div class="lawc">
+      <label for="thi">Angle of incidence θᵢ: <output id="thiv">40°</output><input type="range" id="thi" min="0" max="89" step="1" value="40"></label>
+      <label for="n1">n₁, upper medium: <output id="n1v">1.00</output><input type="range" id="n1" min="1" max="2" step="0.01" value="1"></label>
+      <label for="n2">n₂, lower medium: <output id="n2v">1.50</output><input type="range" id="n2" min="1" max="2" step="0.01" value="1.5"></label>
+    </div>
+    <p class="note" id="lawtxt" aria-live="polite"></p>
+  </div>
+</div>
+</section>
+
+<section class="band alt" id="sma">
+<div class="wrap">
+  <h2>Parallel beam to far field, reflector</h2>
+  <div class="sys">
+    <div class="figs">
+      <figure class="card"><img src="pa2ffr.webp" alt="Parallel beam from source S in z=0 reflected by the reflector z=u(x) into direction t" width="909" height="756"></figure>
+      <figure class="card"><img src="stereo.webp" alt="Stereographic projection from the north pole N of the unit sphere onto the plane z=0" width="993" height="332"></figure>
+      <p class="note">Stereographic projection from the north pole labels each far-field direction $\hat{\boldsymbol t}$ by a point $\boldsymbol y$ in the plane.</p>
+    </div>
+    <div>
+      <h3>From the law of reflection to $\boldsymbol m=\nabla u$</h3>
+      <p>Rays leave $\boldsymbol x\in\mathcal S$ in $z=0$ with direction $\hat{\boldsymbol s}=\hat{\boldsymbol e}_z$ and hit the reflector $\mathcal R: z=u(\boldsymbol x)$, with unit normal</p>
+      <div class="eq">$$\hat{\boldsymbol n}=\frac{\nabla u-\hat{\boldsymbol e}_z}{\sqrt{1+|\nabla u|^2}}.$$</div>
+      <p>The law of reflection gives the reflected direction</p>
+      <div class="eq">$$\hat{\boldsymbol t}=\hat{\boldsymbol s}-2(\hat{\boldsymbol s}\cdot\hat{\boldsymbol n})\hat{\boldsymbol n}=\frac{2\nabla u+(|\nabla u|^2-1)\,\hat{\boldsymbol e}_z}{1+|\nabla u|^2}.$$</div>
+      <p>The far-field target is the set of directions. With the stereographic projection $\boldsymbol y=\dfrac{1}{1-t_3}\begin{pmatrix}t_1\\ t_2\end{pmatrix}$ we have $1-t_3=\dfrac{2}{1+|\nabla u|^2}$, and therefore</p>
+      <div class="eq">$$\boldsymbol y=\nabla u(\boldsymbol x)\qquad\Longrightarrow\qquad \boxed{\boldsymbol m=\nabla u}.$$</div>
+      <h3>Optimal transport, primal and dual</h3>
+      <p>$\boldsymbol m=\nabla u$ with energy conservation alone does not give a unique solution. Optimal transport with cost $c(\boldsymbol x,\boldsymbol y)=\boldsymbol x\cdot\boldsymbol y$ selects it.</p>
+      <p><b>Primal</b> (Monge; Kantorovich over transport plans $\gamma$ with marginals $f$ and $g$):</p>
+      <div class="eq">$$\begin{gathered}\max_{\boldsymbol m\,:\,\boldsymbol m_\#f=g}\int_{\mathcal S}\boldsymbol x\cdot\boldsymbol m(\boldsymbol x)\,f(\boldsymbol x)\,\mathrm d\boldsymbol x,\\[4pt] \max_{\gamma\in\Pi(f,g)}\int_{\mathcal S\times\mathcal T}\boldsymbol x\cdot\boldsymbol y\;\mathrm d\gamma(\boldsymbol x,\boldsymbol y).\end{gathered}$$</div>
+      <p>This is equivalent to minimising $\tfrac12\int|\boldsymbol x-\boldsymbol y|^2\,\mathrm d\gamma$, the quadratic cost.</p>
+      <p><b>Dual</b> (Kantorovich potentials):</p>
+      <div class="eq">$$\begin{gathered}\min_{u,v}\int_{\mathcal S}u\,f\,\mathrm d\boldsymbol x+\int_{\mathcal T}v\,g\,\mathrm d\boldsymbol y\\[4pt] \text{s.t.}\quad u(\boldsymbol x)+v(\boldsymbol y)\ge\boldsymbol x\cdot\boldsymbol y,\ \text{ with equality iff }\boldsymbol y=\boldsymbol m(\boldsymbol x).\end{gathered}$$</div>
+      <p>So $\boldsymbol x\mapsto \boldsymbol x\cdot\boldsymbol y-u(\boldsymbol x)$ has its maximum at $\boldsymbol x$ with $\boldsymbol y=\boldsymbol m(\boldsymbol x)$. Stationarity gives $\boldsymbol m=\nabla u$; maximality gives $\mathrm D^2u=\mathrm D\boldsymbol m=:\boldsymbol P$ symmetric positive definite, so $u$ is convex.</p>
+      <h3>Standard Monge–Ampère equation (SMA)</h3>
+      <div class="eq">$$g(\nabla u)\,\det\!\big(\mathrm D^2u\big)=f\ \text{ in }\mathcal S,\qquad \nabla u(\partial\mathcal S)=\partial\mathcal T,\qquad u\ \text{convex}.$$</div>
+      <p class="note">This is the system solved by the lab at the top of the page.</p>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="band" id="gma">
+<div class="wrap">
+  <h2>Point source to far field, lens</h2>
+  <div class="sys">
+    <div class="figs">
+      <figure class="card"><img src="po2ffl.webp" alt="Point source at the origin, lens with inner sphere r=R s and freeform outer surface r=u(s)s, refracted ray t towards the target" width="644" height="404"></figure>
+      <p class="note">A point source at the origin emits in directions $\hat{\boldsymbol s}$. The inner lens surface is a sphere, $\boldsymbol r=R\hat{\boldsymbol s}$ (no refraction there); the outer surface $\boldsymbol r=u(\hat{\boldsymbol s})\hat{\boldsymbol s}$ is freeform.</p>
+    </div>
+    <div>
+      <h3>Coordinates and cost function</h3>
+      <p>Source and target directions $\hat{\boldsymbol s},\hat{\boldsymbol t}$ are labelled by their stereographic projections $\boldsymbol x$ and $\boldsymbol y$ (from the south pole). Snell's law at the freeform surface, through Hamilton's characteristic function, gives a geometric relation with the cost function</p>
+      <div class="eq">$$\begin{aligned}c(\boldsymbol x,\boldsymbol y)&=-\log\!\big(n-\hat{\boldsymbol s}(\boldsymbol x)\cdot\hat{\boldsymbol t}(\boldsymbol y)\big)\\ &=-\log\!\left(n-1+\frac{2|\boldsymbol x-\boldsymbol y|^2}{(1+|\boldsymbol x|^2)(1+|\boldsymbol y|^2)}\right),\end{aligned}$$</div>
+      <p>where $n$ is the refractive index of the lens and the potential is $u_1(\boldsymbol x)=\log u(\hat{\boldsymbol s}(\boldsymbol x))$, the logarithm of the lens radius.</p>
+      <h3>Optimal transport, primal and dual</h3>
+      <p><b>Primal:</b></p>
+      <div class="eq">$$\begin{gathered}\max_{\gamma\in\Pi(f,g)}\int_{\mathcal S\times\mathcal T}c(\boldsymbol x,\boldsymbol y)\,\mathrm d\gamma(\boldsymbol x,\boldsymbol y)\\[4pt] \Big(\text{Monge: }\max_{\boldsymbol m_\#f=g}\int_{\mathcal S}c(\boldsymbol x,\boldsymbol m(\boldsymbol x))\,f\,\mathrm d\boldsymbol x\Big).\end{gathered}$$</div>
+      <p><b>Dual:</b></p>
+      <div class="eq">$$\begin{gathered}\min_{u_1,v}\int_{\mathcal S}u_1\,f\,\mathrm d\boldsymbol x+\int_{\mathcal T}v\,g\,\mathrm d\boldsymbol y\\[4pt] \text{s.t.}\quad u_1(\boldsymbol x)+v(\boldsymbol y)\ge c(\boldsymbol x,\boldsymbol y),\ \text{ equality iff }\boldsymbol y=\boldsymbol m(\boldsymbol x).\end{gathered}$$</div>
+      <p>Stationarity of $\boldsymbol x\mapsto c(\boldsymbol x,\boldsymbol y)-u_1(\boldsymbol x)$ gives $\mathrm D_{\boldsymbol x}c(\boldsymbol x,\boldsymbol m)=\nabla u_1$, so $\boldsymbol m=(\mathrm D_{\boldsymbol x}c)^{-1}(\nabla u_1)$. Differentiating, $\boldsymbol C\,\mathrm D\boldsymbol m=\boldsymbol P$ with $\boldsymbol C=\mathrm D_{\boldsymbol x\boldsymbol y}c$ and $\boldsymbol P=\mathrm D^2u_1-\mathrm D_{\boldsymbol x\boldsymbol x}c$ symmetric positive definite (maximality).</p>
+      <h3>Generalised Monge–Ampère equation (GMA)</h3>
+      <div class="eq">$$\begin{gathered}g(\boldsymbol m)\,\det\!\big(\mathrm D^2u_1-\mathrm D_{\boldsymbol x\boldsymbol x}c(\boldsymbol x,\boldsymbol m)\big)=\big|\det \mathrm D_{\boldsymbol x\boldsymbol y}c(\boldsymbol x,\boldsymbol m)\big|\,f,\\[4pt] \boldsymbol m=(\mathrm D_{\boldsymbol x}c)^{-1}(\nabla u_1),\qquad \boldsymbol m(\partial\mathcal S)=\partial\mathcal T.\end{gathered}$$</div>
+      <p class="note">Here $f$ and $g$ are the source and target intensities written in stereographic coordinates.</p>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="band alt" id="gje">
+<div class="wrap">
+  <h2>Parallel beam to near field, reflector</h2>
+  <div class="sys">
+    <div class="figs">
+      <figure class="card"><img src="pa2nfr.webp" alt="Parallel beam reflected by reflector z=u(x) onto a near-field target surface" width="791" height="287"></figure>
+      <p class="note">The target is a surface at finite distance; in the text it is written $\mathcal T: z=\tau(\boldsymbol y)$ (labelled $z=v(\boldsymbol y)$ in the figure), so that $v$ can denote the second potential.</p>
+    </div>
+    <div>
+      <h3>Generated Jacobian relation</h3>
+      <p>A ray from $\boldsymbol x$ travels up to the reflector at height $u(\boldsymbol x)$ and then to the target point $(\boldsymbol y,\tau(\boldsymbol y))$. Its optical path length (Hamilton's point characteristic) is $v(\boldsymbol y)=H(\boldsymbol x,\boldsymbol y,u(\boldsymbol x))$ with generating function</p>
+      <div class="eq">$$H(\boldsymbol x,\boldsymbol y,w)=w+\sqrt{|\boldsymbol y-\boldsymbol x|^2+\big(\tau(\boldsymbol y)-w\big)^2}.$$</div>
+      <p>The potentials now enter nonlinearly, so there is no cost function: $u$ and $v$ form an $H$-convex pair,</p>
+      <div class="eq">$$\begin{gathered}v(\boldsymbol y)\ \ge\ H\big(\boldsymbol x,\boldsymbol y,u(\boldsymbol x)\big)\quad\forall\,\boldsymbol x\in\mathcal S,\ \boldsymbol y\in\mathcal T,\\[4pt] \text{with equality iff }\boldsymbol y=\boldsymbol m(\boldsymbol x).\end{gathered}$$</div>
+      <p>Write $\tilde H_u(\boldsymbol x,\boldsymbol y)=H(\boldsymbol x,\boldsymbol y,u(\boldsymbol x))$. Stationarity in $\boldsymbol x$ gives $\mathrm D_{\boldsymbol x}\tilde H_u(\boldsymbol x,\boldsymbol m(\boldsymbol x))=\boldsymbol 0$, and the implicit function theorem gives $\boldsymbol C_u\,\mathrm D\boldsymbol m=\boldsymbol P_u$ with $\boldsymbol C_u=\mathrm D_{\boldsymbol x\boldsymbol y}\tilde H_u$ and $\boldsymbol P_u=-\mathrm D_{\boldsymbol x\boldsymbol x}\tilde H_u$ symmetric positive definite.</p>
+      <h3>Generated Jacobian equation (GJE)</h3>
+      <div class="eq">$$\begin{gathered}g(\boldsymbol m)\,\det\!\big(-\mathrm D_{\boldsymbol x\boldsymbol x}\tilde H_u(\boldsymbol x,\boldsymbol m)\big)=\big|\det \mathrm D_{\boldsymbol x\boldsymbol y}\tilde H_u(\boldsymbol x,\boldsymbol m)\big|\,f,\\[4pt] \mathrm D_{\boldsymbol x}\tilde H_u(\boldsymbol x,\boldsymbol m)=\boldsymbol 0,\qquad \boldsymbol m(\partial\mathcal S)=\partial\mathcal T.\end{gathered}$$</div>
+      <p>Unlike SMA and GMA, $\boldsymbol C_u$ and $\boldsymbol P_u$ depend on $u$ itself, so the map and the surface must be computed together.</p>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="band" id="sixteen">
+<div class="wrap">
+  <h2>Sixteen basic optical systems, three classes</h2>
+  <p>Combining a parallel or point source with a parallel, point, near-field or far-field target, as a reflector or as a lens, gives sixteen basic freeform systems. Each one belongs to one of the three classes above: <b>SMA</b>, <b>GMA</b> or <b>GJE</b>. The number of rings around each system marks its class.</p>
+  <div class="leg16">
+    <span><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="11" fill="none" stroke="currentColor"/></svg> SMA, standard Monge–Ampère</span>
+    <span><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="11" fill="none" stroke="currentColor"/><circle cx="13" cy="13" r="8.5" fill="none" stroke="currentColor"/></svg> GMA, generalised Monge–Ampère</span>
+    <span><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="11" fill="none" stroke="currentColor"/><circle cx="13" cy="13" r="8.5" fill="none" stroke="currentColor"/><circle cx="13" cy="13" r="6" fill="none" stroke="currentColor"/></svg> GJE, generated Jacobian equation</span>
+  </div>
+  <div class="grid16">
+    <div class="g16">
+      <h3>Reflector systems</h3>
+      <div class="scroll"><div class="g16in">
+        <span></span><span class="ch">Parallel target</span><span class="ch">Point target</span><span class="ch">Near-field target</span><span class="ch">Far-field target</span>
+        <div class="rh"><span>Parallel source</span><span>Point source</span></div>
+        <figure class="card"><img src="sys-reflectors.webp" alt="Eight basic freeform reflector systems in a 2 by 4 grid, each circled once, twice or three times according to its class" width="1236" height="574"></figure>
+      </div></div>
+    </div>
+    <div class="g16">
+      <h3>Lens systems</h3>
+      <div class="scroll"><div class="g16in">
+        <span></span><span class="ch">Parallel target</span><span class="ch">Point target</span><span class="ch">Near-field target</span><span class="ch">Far-field target</span>
+        <div class="rh"><span>Parallel source</span><span>Point source</span></div>
+        <figure class="card"><img src="sys-lenses.webp" alt="Eight basic freeform lens systems in a 2 by 4 grid, each circled once, twice or three times according to its class" width="1240" height="573"></figure>
+      </div></div>
+    </div>
+  </div>
+  <p class="note">Figures: M. Anthonissen. Reference for the classification: Anthonissen et al. (2021), cited in ten Thije Boonkkamp et al. (2025).</p>
+  <p class="note" style="margin-top:6px">Next in the talk: existence and uniqueness of optimal designs, and iterative least-squares and Sobolev-gradient solvers.</p>
+</div>
+</section>
+
+<section class="band alt">
+<div class="wrap">
+  <h2>From the group: the TU/e logo from a uniform rectangular source</h2>
+  <figure class="card" style="margin:0 0 12px"><img src="tue-lens.webp" alt="(a) target TU/e intensity, (b) computed mapping, (c) computed freeform lens with ray-traced target" width="2000" height="515"></figure>
+  <p>(a) Target intensity. (b) The computed mapping. (c) The computed freeform lens and its ray-traced target. Designs of this kind are computed with the group's least-squares and Sobolev-gradient solvers.</p>
+  <p class="note">The live lab on this page uses a different, fast method (entropy-regularised optimal transport) so it runs in a browser in a few seconds; it illustrates the model, not the group's production solvers.</p>
+</div>
+</section>
+
+<footer class="band">
+<div class="wrap">
+  <p>K. Mitra, M. Anthonissen, W. IJzerman (Signify Research), L. Kusch, J. ten Thije Boonkkamp and colleagues, Eindhoven University of Technology.</p>
+  <p>Reference: J.H.M. ten Thije Boonkkamp, K. Mitra, M.J.H. Anthonissen, L. Kusch, P.A. Braam, W.L. IJzerman (2025). Inverse freeform design in non-imaging optics: Hamilton's theory of geometrical optics, optimal transport, and least-squares solvers. <i>Front. Phys.</i> 13:1518660. <a href="https://doi.org/10.3389/fphy.2025.1518660">doi:10.3389/fphy.2025.1518660</a></p>
+</div>
+</footer>
+
+<script src="core.js"></script>
+<script>
+{
+const O = window.OT, { N1, N2, M1, M2, S, T, xs1, xs2, yt1, yt2 } = O;
+const $ = id => document.getElementById(id);
+const st = { f: null, g: null, G: null, solver: null, mp: null, P: null, trace: null, E: null, patch: { x0: -0.35, x1: 0.15, y0: -0.25, y1: 0.3 }, running: false, img: null };
+const RAYK = 6, R1 = 200, R2 = 94;
+/* Far-field screen: the solver works in scaled stereographic coordinates y on T; the screen shows
+   gnomonic coordinates w = (t1,t2)/(-t3) = 2p/(1-|p|^2) with p = KAP*y = grad of the physical surface. */
+const KAP = 0.276984 / 1.5, W = { x0: -0.6, x1: 0.6, y0: -0.2824, y1: 0.2824 }, GW = 300, GH = 142;
+const toW = (a, b) => { const p1 = KAP * a, p2 = KAP * b, q = 2 / (1 - p1 * p1 - p2 * p2); return [q * p1, q * p2]; };
+
+/* ---------- densities ---------- */
+function makeSource(kind) {
+  const f = new Float64Array(N1 * N2);
+  for (let i = 0; i < N1; i++) for (let j = 0; j < N2; j++) {
+    const x = xs1[i], y = xs2[j]; let v = 1;
+    if (kind === 'gau') v = 0.03 + Math.exp(-(x * x + y * y) / (2 * 0.42 ** 2));
+    if (kind === 'two') v = 0.04 + 0.65 * Math.exp(-((x + 0.42) ** 2 + (y - 0.12) ** 2) / 0.12) + Math.exp(-((x - 0.35) ** 2 + (y + 0.08) ** 2) / 0.07);
+    f[i * N2 + j] = v;
+  }
+  return f;
+}
+function rasterTarget(draw) { // luminance (0..1) on the GW x GH screen grid
+  const k = 4, c = document.createElement('canvas'); c.width = GW * k; c.height = GH * k;
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); draw(x, c.width, c.height);
+  const d = x.getImageData(0, 0, c.width, c.height).data, L = new Float64Array(GW * GH);
+  for (let j1 = 0; j1 < GW; j1++) for (let j2 = 0; j2 < GH; j2++) {
+    let s = 0; const row0 = (GH - 1 - j2) * k;
+    for (let a = 0; a < k; a++) for (let b = 0; b < k; b++) { const p = ((row0 + b) * c.width + j1 * k + a) * 4; s += (0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2]) / 255; }
+    L[j1 * GH + j2] = s / (k * k);
+  }
+  return L;
+}
+function fitText(x, Wd, H, text, weight) {
+  let size = H * 0.78; x.font = `${weight} ${size}px "Space Grotesk", Arial, sans-serif`;
+  const w = x.measureText(text).width; if (w > Wd * 0.86) size *= Wd * 0.86 / w;
+  x.font = `${weight} ${size}px "Space Grotesk", Arial, sans-serif`; x.fillStyle = '#000'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText(text, Wd / 2, H * 0.53);
+}
+const gx = j => W.x0 + (j + 0.5) * (W.x1 - W.x0) / GW, gy = j => W.y0 + (j + 0.5) * (W.y1 - W.y0) / GH;
+function makeScreenPicture(kind, con) {
+  let L;
+  if (kind === 'tue') L = rasterTarget((x, w, h) => fitText(x, w, h, 'TU/e', 700));
+  else if (kind === 'text') L = rasterTarget((x, w, h) => fitText(x, w, h, ($('txt').value || ' ').slice(0, 10), 700));
+  else if (kind === 'img' && st.img) L = rasterTarget((x, w, h) => { const im = st.img, s = Math.max(w / im.width, h / im.height); x.drawImage(im, (w - im.width * s) / 2, (h - im.height * s) / 2, im.width * s, im.height * s); });
+  else {
+    L = new Float64Array(GW * GH);
+    for (let i = 0; i < GW; i++) for (let j = 0; j < GH; j++) {
+      const x = gx(i) * 2.5, y = gy(j) * 2.5; let v;
+      if (kind === 'ring') { const r = Math.hypot(x / 1.6, y); v = Math.exp(-((r - 0.42) ** 2) / 0.012); }
+      else v = Math.exp(-((x + 0.8) ** 2 + (y + 0.2) ** 2) / 0.05) + 0.8 * Math.exp(-((x - 0.1) ** 2 + (y - 0.22) ** 2) / 0.07) + 0.9 * Math.exp(-((x - 0.85) ** 2 + (y + 0.12) ** 2) / 0.04);
+      L[i * GH + j] = Math.min(v, 1);
+    }
+  }
+  return L.map(v => 1 - con + con * v);
+}
+function sampleG(G, w1, w2) {
+  let fi = (w1 - W.x0) / (W.x1 - W.x0) * GW - 0.5, fj = (w2 - W.y0) / (W.y1 - W.y0) * GH - 0.5;
+  fi = Math.min(Math.max(fi, 0), GW - 1); fj = Math.min(Math.max(fj, 0), GH - 1);
+  const i = Math.min(Math.floor(fi), GW - 2), j = Math.min(Math.floor(fj), GH - 2), s = fi - i, t = fj - j;
+  return (1 - s) * (1 - t) * G[i * GH + j] + s * (1 - t) * G[(i + 1) * GH + j] + (1 - s) * t * G[i * GH + j + 1] + s * t * G[(i + 1) * GH + j + 1];
+}
+function solverTarget(G) { // far-field density in solver coordinates: g(y) = G(w(y)) |det Dw|
+  const g = new Float64Array(M1 * M2), q = [0.25, 0.75];
+  for (let i = 0; i < M1; i++) for (let j = 0; j < M2; j++) {
+    let s = 0;
+    for (const a of q) for (const b of q) {
+      const y1 = yt1[i] + (a - 0.5) * O.ht1, y2 = yt2[j] + (b - 0.5) * O.ht2, w = toW(y1, y2);
+      if (w[0] < W.x0 || w[0] > W.x1 || w[1] < W.y0 || w[1] > W.y1) continue;
+      const r2 = KAP * KAP * (y1 * y1 + y2 * y2); s += sampleG(G, w[0], w[1]) * 4 * (1 + r2) / (1 - r2) ** 3;
+    }
+    g[i * M2 + j] = s / 4;
+  }
+  return g;
+}
+
+/* ---------- drawing helpers ---------- */
+const ramps = {
+  f: ['#060a14', '#173564', '#4f86d0', '#e9f2ff'],
+  g: ['#0c0507', '#5c171b', '#e0605a', '#fff0ea'],
+  w: ['#05060a', '#3b3428', '#d9cfba', '#ffffff'],
+  u: ['#1d2b55', '#3f6fb0', '#5fb3a5', '#c9e27a', '#fff1b8']
+};
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const R = {}; for (const k in ramps) { const s = ramps[k].map(hex); R[k] = new Uint8Array(256 * 3); for (let i = 0; i < 256; i++) { const t = i / 255 * (s.length - 1), a = Math.min(Math.floor(t), s.length - 2), u = t - a; for (let c = 0; c < 3; c++) R[k][i * 3 + c] = s[a][c] * (1 - u) + s[a + 1][c] * u; } }
+function img(arr, n1, n2, ramp, vmax) {
+  const c = document.createElement('canvas'); c.width = n1; c.height = n2;
+  const x = c.getContext('2d'), d = x.createImageData(n1, n2), lut = R[ramp];
+  for (let i = 0; i < n1; i++) for (let j = 0; j < n2; j++) {
+    const t = Math.max(0, Math.min(255, Math.round(arr[i * n2 + j] / vmax * 255))), p = ((n2 - 1 - j) * n1 + i) * 4;
+    d.data[p] = lut[t * 3]; d.data[p + 1] = lut[t * 3 + 1]; d.data[p + 2] = lut[t * 3 + 2]; d.data[p + 3] = 255;
+  }
+  x.putImageData(d, 0, 0); return c;
+}
+const amax = a => a.reduce((m, v) => v > m ? v : m, 0);
+function view(cv, D, pad = 10) {
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1, Wd = Math.max(r.width, 10), H = Math.max(r.height, 10);
+  if (cv.width !== Math.round(Wd * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(Wd * dpr); cv.height = Math.round(H * dpr); }
+  const x = cv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, Wd, H);
+  const s = Math.min((Wd - 2 * pad) / (D.x1 - D.x0), (H - 2 * pad) / (D.y1 - D.y0));
+  const ox = (Wd - s * (D.x1 - D.x0)) / 2, oy = (H - s * (D.y1 - D.y0)) / 2;
+  return { x, W: Wd, H, s, X: v => ox + (v - D.x0) * s, Y: v => oy + (D.y1 - v) * s, ix: p => D.x0 + (p - ox) / s, iy: p => D.y1 - (p - oy) / s, w: s * (D.x1 - D.x0), h: s * (D.y1 - D.y0), ox, oy };
+}
+function blit(v, im) { v.x.imageSmoothingEnabled = true; v.x.drawImage(im, v.ox, v.oy, v.w, v.h); }
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+/* ---------- mapping helpers ---------- */
+const mapPt = (x, y) => st.mp ? [O.interpS(st.mp.m1, x, y), O.interpS(st.mp.m2, x, y)] : [x, y];
+function rectPath(r, n = 40) {
+  const P = [], add = (a, b) => P.push([a, b]);
+  for (let i = 0; i < n; i++) add(r.x0 + (r.x1 - r.x0) * i / n, r.y0);
+  for (let i = 0; i < n; i++) add(r.x1, r.y0 + (r.y1 - r.y0) * i / n);
+  for (let i = 0; i < n; i++) add(r.x1 - (r.x1 - r.x0) * i / n, r.y1);
+  for (let i = 0; i < n; i++) add(r.x0, r.y1 - (r.y1 - r.y0) * i / n);
+  return P;
+}
+function inPoly(P, x, y) { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
+function patchEnergies() {
+  const s = st.solver, r = st.patch; if (!s) return;
+  let eA = 0;
+  for (let i = 0; i < N1; i++) { const ox = Math.max(0, Math.min(r.x1, xs1[i] + O.hs1 / 2) - Math.max(r.x0, xs1[i] - O.hs1 / 2)) / O.hs1; if (!ox) continue;
+    for (let j = 0; j < N2; j++) { const oy = Math.max(0, Math.min(r.y1, xs2[j] + O.hs2 / 2) - Math.max(r.y0, xs2[j] - O.hs2 / 2)) / O.hs2; eA += s.mu[i * N2 + j] * ox * oy; } }
+  const P = rectPath(r, 30).map(p => mapPt(p[0], p[1]));
+  let bx0 = Infinity, bx1 = -Infinity, by0 = Infinity, by1 = -Infinity; for (const p of P) { bx0 = Math.min(bx0, p[0]); bx1 = Math.max(bx1, p[0]); by0 = Math.min(by0, p[1]); by1 = Math.max(by1, p[1]); }
+  let eM = 0; const q = [0.25, 0.75];
+  for (let i = 0; i < M1; i++) { if (yt1[i] + O.ht1 < bx0 || yt1[i] - O.ht1 > bx1) continue;
+    for (let j = 0; j < M2; j++) { if (yt2[j] + O.ht2 < by0 || yt2[j] - O.ht2 > by1 || !s.nu[i * M2 + j]) continue;
+      let c = 0; for (const a of q) for (const b of q) if (inPoly(P, yt1[i] + (a - 0.5) * O.ht1, yt2[j] + (b - 0.5) * O.ht2)) c++;
+      eM += s.nu[i * M2 + j] * c / 4; } }
+  $('eA').textContent = (100 * eA).toFixed(2) + ' %';
+  $('eMA').textContent = st.mp ? (100 * eM).toFixed(2) + ' %' : '–';
+}
+
+/* ---------- panels ---------- */
+function drawSource() {
+  const v = view($('cS'), S); if (!st.f) return;
+  blit(v, img(st.f, N1, N2, 'f', amax(st.f) * 1.5));
+  const x = v.x, r = st.patch;
+  x.strokeStyle = css('--light'); x.lineWidth = 2; x.strokeRect(v.X(r.x0), v.Y(r.y1), (r.x1 - r.x0) * v.s, (r.y1 - r.y0) * v.s);
+  x.fillStyle = 'rgba(255,244,220,.14)'; x.fillRect(v.X(r.x0), v.Y(r.y1), (r.x1 - r.x0) * v.s, (r.y1 - r.y0) * v.s);
+  x.font = '600 14px Inter'; x.fillStyle = css('--light'); x.fillText('A', v.X(r.x0) + 5, v.Y(r.y1) + 16);
+}
+function pathW(v, pts) { const x = v.x; x.beginPath(); pts.forEach((p, i) => { const w = toW(p[0], p[1]); i ? x.lineTo(v.X(w[0]), v.Y(w[1])) : x.moveTo(v.X(w[0]), v.Y(w[1])); }); }
+function drawMap() {
+  const v = view($('cM'), W); if (!st.G) return;
+  blit(v, img(st.G, GW, GH, 'g', 1.15));
+  const x = v.x;
+  if (st.mp) {
+    const { m1, m2 } = st.mp, step = 4; x.lineWidth = 1; x.strokeStyle = 'rgba(155,196,90,.8)';
+    for (let i = 0; i < N1; i += step) { const P = []; for (let j = 0; j < N2; j++) P.push([m1[i * N2 + j], m2[i * N2 + j]]); pathW(v, P); x.stroke(); }
+    for (let j = 0; j < N2; j += step) { const P = []; for (let i = 0; i < N1; i++) P.push([m1[i * N2 + j], m2[i * N2 + j]]); pathW(v, P); x.stroke(); }
+    x.lineWidth = 2.5; x.strokeStyle = css('--m'); pathW(v, rectPath(S, 60).map(p => mapPt(p[0], p[1]))); x.closePath(); x.stroke();
+    x.lineWidth = 2; x.strokeStyle = css('--light'); x.fillStyle = 'rgba(255,244,220,.18)'; pathW(v, rectPath(st.patch, 30).map(p => mapPt(p[0], p[1]))); x.closePath(); x.fill(); x.stroke();
+  }
+  x.setLineDash([5, 4]); x.lineWidth = 1; x.strokeStyle = 'rgba(233,237,245,.55)'; x.strokeRect(v.X(W.x0), v.Y(W.y1), v.w, v.h); x.setLineDash([]);
+}
+function traceImage() { return st.trace ? (st.trace.c || (st.trace.c = img(st.trace.img, R1, R2, 'w', st.trace.vmax))) : null; }
+function drawTrace() {
+  const v = view($('cR'), W), im = traceImage();
+  if (!im) { v.x.fillStyle = '#05060a'; v.x.fillRect(v.ox, v.oy, v.w, v.h); v.x.fillStyle = css('--mute'); v.x.font = '14px Inter'; v.x.textAlign = 'center'; v.x.fillText(st.running ? 'Computing…' : 'Press “Design optics”', v.W / 2, v.H / 2); v.x.textAlign = 'start'; return; }
+  blit(v, im);
+}
+function drawEnergy() {
+  const vf = view($('cF'), S, 4), vj = view($('cJ'), S, 4);
+  if (!st.E) { $('res').textContent = '–'; return; }
+  const vmax = amax(st.E.fd) * 1.05;
+  blit(vf, img(st.E.fd, N1, N2, 'f', vmax)); blit(vj, img(st.E.lhs.map(v => Math.max(v, 0)), N1, N2, 'f', vmax));
+  $('res').textContent = (100 * st.E.rel).toFixed(1) + ' %';
+}
+
+/* ---------- 3D scene: reflector u, rays, screen ---------- */
+const CAM0 = { az: -0.62, el: 0.42, zoom: 1 };
+const cam = { ...CAM0, auto: !matchMedia('(prefers-reduced-motion: reduce)').matches };
+const EX = 2.5, ZO = 0.5, ZD = 1.3, DS = 2.4;
+function draw3D() {
+  const cv = $('c3'), r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1, Wd = r.width, H = r.height;
+  if (cv.width !== Math.round(Wd * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(Wd * dpr); cv.height = Math.round(H * dpr); }
+  const x = cv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, Wd, H);
+  if (!st.mp || !st.P) { x.fillStyle = css('--mute'); x.font = '14px Inter'; x.textAlign = 'center'; x.fillText('The reflector appears during a design run', Wd / 2, H / 2); return; }
+  const u = st.mp.u, umax = amax(u) || 1, ca = Math.cos(cam.az), sa = Math.sin(cam.az), ce = Math.cos(cam.el), se = Math.sin(cam.el);
+  const sc = Math.min(Wd / 3.6, H / 4.3) * cam.zoom, cx = Wd / 2, cy = H / 2, zc = (ZO + EX * KAP * umax - ZD) / 2;
+  const pr = (X, Y, Z) => { const xr = X * ca - Y * sa, yr = X * sa + Y * ca; return [cx + sc * xr, cy - sc * ((Z - zc) * ce + yr * se), yr * ce - Z * se]; };
+  const zS = (X, Y) => ZO + EX * KAP * O.interpS(u, X, Y);
+  const poly = (pts, fill, stroke, lw) => { x.beginPath(); pts.forEach((p, i) => { const q = pr(...p); i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]); }); x.closePath(); if (fill) { x.fillStyle = fill; x.fill(); } if (stroke) { x.strokeStyle = stroke; x.lineWidth = lw || 1; x.stroke(); } };
+  const seg = (a, b) => { const p = pr(...a), q = pr(...b); x.beginPath(); x.moveTo(p[0], p[1]); x.lineTo(q[0], q[1]); x.stroke(); };
+  // screen with the ray-traced picture (affine texture: orthographic projection of a plane)
+  const screen = () => {
+    const A = [DS * W.x0, DS * W.y1, -ZD], B = [DS * W.x1, DS * W.y1, -ZD], C = [DS * W.x0, DS * W.y0, -ZD], D = [DS * W.x1, DS * W.y0, -ZD];
+    poly([A, B, D, C], '#05060a', 'rgba(233,237,245,.5)', 1.2);
+    const im = traceImage();
+    if (im) { const a = pr(...A), b = pr(...B), c = pr(...C); x.save(); x.transform((b[0] - a[0]) / R1, (b[1] - a[1]) / R1, (c[0] - a[0]) / R2, (c[1] - a[1]) / R2, a[0], a[1]); x.imageSmoothingEnabled = true; x.drawImage(im, 0, 0); x.restore(); }
+    const lab = pr(DS * W.x0, DS * W.y0, -ZD); x.fillStyle = css('--mute'); x.font = '13px Inter'; x.fillText('screen (far field)', lab[0], lab[1] + 16);
+  };
+  const rays = []; for (let a = 0; a < 7; a++) for (let b = 0; b < 4; b++) rays.push([S.x0 + 0.14 + (S.x1 - S.x0 - 0.28) * a / 6, S.y0 + 0.12 + (S.y1 - S.y0 - 0.24) * b / 3]);
+  const reflected = () => { x.strokeStyle = 'rgba(224,96,90,.85)'; x.lineWidth = 1.3;
+    for (const [X, Y] of rays) { const t = O.reflect(KAP * O.interpS(st.P.p1, X, Y), KAP * O.interpS(st.P.p2, X, Y)); if (t[2] >= 0) continue; seg([X, Y, zS(X, Y)], [DS * t[0] / -t[2], DS * t[1] / -t[2], -ZD]); } };
+  const source = () => poly([[S.x0, S.y0, 0], [S.x1, S.y0, 0], [S.x1, S.y1, 0], [S.x0, S.y1, 0]], 'rgba(91,143,214,.35)', css('--f'), 1.5);
+  const incoming = () => { x.strokeStyle = 'rgba(255,244,220,.75)'; x.lineWidth = 1.2; for (const [X, Y] of rays) seg([X, Y, 0], [X, Y, zS(X, Y)]); };
+  const mirror = () => {
+    const n1 = 25, n2 = 17, V = [], L = [0.35, -0.45, 0.82], F = [], lut = R.u;
+    for (let a = 0; a < n1; a++) for (let b = 0; b < n2; b++) { const X = S.x0 + (S.x1 - S.x0) * a / (n1 - 1), Y = S.y0 + (S.y1 - S.y0) * b / (n2 - 1), uu = O.interpS(u, X, Y); V.push([X, Y, ZO + EX * KAP * uu, uu / umax]); }
+    for (let a = 0; a < n1 - 1; a++) for (let b = 0; b < n2 - 1; b++) {
+      const A = V[a * n2 + b], B = V[(a + 1) * n2 + b], C = V[(a + 1) * n2 + b + 1], D = V[a * n2 + b + 1];
+      const e1 = [C[0] - A[0], C[1] - A[1], C[2] - A[2]], e2 = [D[0] - B[0], D[1] - B[1], D[2] - B[2]];
+      let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]]; const nl = Math.hypot(...n); n = n.map(v => v / nl);
+      const P = [A, B, C, D].map(p => pr(p[0], p[1], p[2]));
+      F.push({ P, d: (P[0][2] + P[1][2] + P[2][2] + P[3][2]) / 4, sh: Math.abs(n[0] * L[0] + n[1] * L[1] + n[2] * L[2]), h: (A[3] + B[3] + C[3] + D[3]) / 4 });
+    }
+    F.sort((p, q) => q.d - p.d);
+    for (const f of F) { const t = Math.max(0, Math.min(255, Math.round(f.h * 255))) * 3, k = 0.45 + 0.55 * f.sh; x.fillStyle = `rgb(${lut[t] * k | 0},${lut[t + 1] * k | 0},${lut[t + 2] * k | 0})`; x.strokeStyle = 'rgba(10,14,23,.3)'; x.lineWidth = .6; x.beginPath(); f.P.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.closePath(); x.fill(); x.stroke(); }
+  };
+  if (cam.el >= 0) { screen(); reflected(); source(); incoming(); mirror(); }
+  else { mirror(); incoming(); source(); reflected(); screen(); }
+  $('uLo').textContent = '0'; $('uHi').textContent = (KAP * umax).toFixed(3);
+}
+const c3 = $('c3'), ptrs = new Map(); let drag3 = null, pinch = null;
+c3.addEventListener('pointerdown', e => { ptrs.set(e.pointerId, [e.clientX, e.clientY]); c3.setPointerCapture(e.pointerId); cam.auto = false; drag3 = [e.clientX, e.clientY, cam.az, cam.el]; if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = [Math.hypot(a[0] - b[0], a[1] - b[1]), cam.zoom]; } });
+c3.addEventListener('pointermove', e => {
+  if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptrs.size === 2 && pinch) { const [a, b] = [...ptrs.values()]; cam.zoom = Math.max(0.5, Math.min(3, pinch[1] * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch[0])); }
+  else if (drag3) { cam.az = drag3[2] + (e.clientX - drag3[0]) * 0.01; cam.el = Math.max(-1.2, Math.min(1.5, drag3[3] + (e.clientY - drag3[1]) * 0.01)); }
+  draw3D();
+});
+const up = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (!ptrs.size) drag3 = null; };
+c3.addEventListener('pointerup', up); c3.addEventListener('pointercancel', up);
+c3.addEventListener('wheel', e => { e.preventDefault(); cam.zoom = Math.max(0.5, Math.min(3, cam.zoom * Math.exp(-e.deltaY * 0.0015))); draw3D(); }, { passive: false });
+$('reset3').addEventListener('click', () => { Object.assign(cam, CAM0); draw3D(); });
+function spin() { if (cam.auto && st.P) { cam.az += 0.003; draw3D(); } requestAnimationFrame(spin); }
+
+/* ---------- source patch interaction ---------- */
+let dragS = null;
+$('cS').addEventListener('pointerdown', e => { const v = view($('cS'), S), r = $('cS').getBoundingClientRect(); dragS = [v.ix(e.clientX - r.left), v.iy(e.clientY - r.top)]; $('cS').setPointerCapture(e.pointerId); });
+$('cS').addEventListener('pointermove', e => {
+  if (!dragS) return; const v = view($('cS'), S), r = $('cS').getBoundingClientRect(), cl = (a, lo, hi) => Math.max(lo, Math.min(hi, a));
+  const X = cl(v.ix(e.clientX - r.left), S.x0, S.x1), Y = cl(v.iy(e.clientY - r.top), S.y0, S.y1), X0 = cl(dragS[0], S.x0, S.x1), Y0 = cl(dragS[1], S.y0, S.y1);
+  if (Math.abs(X - X0) < 0.03 || Math.abs(Y - Y0) < 0.03) return;
+  st.patch = { x0: Math.min(X, X0), x1: Math.max(X, X0), y0: Math.min(Y, Y0), y1: Math.max(Y, Y0) };
+  drawSource(); drawMap(); patchEnergies();
+});
+$('cS').addEventListener('pointerup', () => dragS = null);
+
+/* ---------- solve loop ---------- */
+function finish() {
+  const s = st.solver; st.mp = s.map(); st.P = O.grad(st.mp.u);
+  const tr = O.raytrace(s.mu, st.P, R1, R2, RAYK, W, KAP, t => t[2] < 0 ? [t[0] / -t[2], t[1] / -t[2]] : null), h = tr.hist, b = new Float64Array(h.length);
+  for (let i = 0; i < R1; i++) for (let j = 0; j < R2; j++) { let a = 0, c = 0; for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) { const p = i + di, q = j + dj; if (p >= 0 && p < R1 && q >= 0 && q < R2) { a += h[p * R2 + q]; c++; } } b[i * R2 + j] = a / c; }
+  const srt = Array.from(b).sort((p, q) => p - q);
+  st.trace = { img: b, vmax: srt[Math.floor(srt.length * 0.995)] * 1.05 };
+  $('eR').textContent = (100 * tr.frac).toFixed(1) + ' %'; $('nR').textContent = (N1 * N2 * RAYK * RAYK).toLocaleString('en');
+  st.E = O.energy(s.mu, s.nu, st.mp);
+  drawAll(); patchEnergies();
+}
+function run() {
+  st.f = makeSource($('src').value); st.G = makeScreenPicture($('tgt').value, +$('con').value); st.g = solverTarget(st.G);
+  st.solver = new O.Solver(st.f, st.g); st.mp = null; st.P = null; st.trace = null; st.E = null; st.running = true;
+  $('eR').textContent = '–'; $('nR').textContent = '–'; drawAll(); patchEnergies();
+  const s = st.solver, tick = () => {
+    if (s !== st.solver) return;
+    const t0 = performance.now(); while (!s.done && performance.now() - t0 < 30) s.iterate(4);
+    st.mp = s.map(); st.P = O.grad(st.mp.u); drawMap(); patchEnergies(); if (!cam.auto) draw3D();
+    $('stat').textContent = s.done ? `Done: ${s.total} Sinkhorn iterations, marginal error ${s.err.toExponential(1)}` : `Transporting light… iteration ${s.total} of ${s.totalIts}, ε = ${s.eps}`;
+    $('barf').style.width = (100 * s.total / s.totalIts) + '%';
+    if (s.done) { st.running = false; finish(); } else requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+function drawAll() { drawSource(); drawMap(); drawTrace(); drawEnergy(); draw3D(); }
+
+$('run').addEventListener('click', run);
+$('tgt').addEventListener('change', () => { $('txtl').hidden = $('tgt').value !== 'text'; if ($('tgt').value === 'img') $('file').click(); else run(); });
+$('src').addEventListener('change', run);
+$('con').addEventListener('change', run);
+$('txt').addEventListener('keydown', e => { if (e.key === 'Enter') run(); });
+$('file').addEventListener('change', () => { const fl = $('file').files[0]; if (!fl) return; const im = new Image(); im.onload = () => { st.img = im; run(); }; im.src = URL.createObjectURL(fl); });
+
+/* ---------- laws of reflection and refraction ---------- */
+function drawLaw() {
+  const svg = $('law'), Wd = svg.clientWidth, H = svg.clientHeight, th = +$('thi').value * Math.PI / 180, n1 = +$('n1').value, n2 = +$('n2').value;
+  $('thiv').textContent = $('thi').value + '°'; $('n1v').textContent = n1.toFixed(2); $('n2v').textContent = n2.toFixed(2);
+  const cx = Wd / 2, cy = H / 2, L = Math.min(Wd / 2 - 20, H / 2 - 20), sn = Math.sin(th), cs = Math.cos(th), eta = n1 / n2, rad = 1 - eta * eta * sn * sn;
+  const shade = n => `rgba(91,143,214,${(0.06 + 0.32 * (n - 1)).toFixed(2)})`;
+  const arrow = (x2, y2, col, w) => { const a = Math.atan2(y2 - cy, x2 - cx), h = 9; return `<line x1="${cx}" y1="${cy}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="${w}"/><path d="M${x2},${y2} L${x2 - h * Math.cos(a - 0.4)},${y2 - h * Math.sin(a - 0.4)} L${x2 - h * Math.cos(a + 0.4)},${y2 - h * Math.sin(a + 0.4)}Z" fill="${col}"/>`; };
+  const ix = cx - L * sn, iy = cy - L * cs, ia = Math.atan2(cy - iy, cx - ix), ih = 9;
+  let s = `<rect x="0" y="0" width="${Wd}" height="${cy}" fill="${shade(n1)}"/><rect x="0" y="${cy}" width="${Wd}" height="${H - cy}" fill="${shade(n2)}"/>
+    <line x1="0" y1="${cy}" x2="${Wd}" y2="${cy}" stroke="#e9edf5" stroke-width="1.5"/><line x1="${cx}" y1="${cy - L}" x2="${cx}" y2="${cy + L}" stroke="#9ba7bd" stroke-dasharray="5 5"/>
+    <line x1="${ix}" y1="${iy}" x2="${cx}" y2="${cy}" stroke="#fff4dc" stroke-width="3"/><path d="M${(ix + cx) / 2},${(iy + cy) / 2} l${-ih * Math.cos(ia - 0.4)},${-ih * Math.sin(ia - 0.4)} M${(ix + cx) / 2},${(iy + cy) / 2} l${-ih * Math.cos(ia + 0.4)},${-ih * Math.sin(ia + 0.4)}" stroke="#fff4dc" stroke-width="2.5" fill="none"/>`;
+  const R0 = 0.5;
+  s += arrow(cx + L * sn, cy - L * cs, '#e0605a', 1.5 + 3 * R0);
+  if (rad >= 0) { const st2 = eta * sn, ct = Math.sqrt(rad); s += arrow(cx + L * st2, cy + L * ct, '#9bc45a', 1.5 + 3 * (1 - R0)); }
+  const lab = (t, x, y, a) => `<text x="${x}" y="${y}" fill="#e9edf5" font-size="14" text-anchor="${a || 'start'}" style="paint-order:stroke;stroke:#0a0e17;stroke-width:4px">${t}</text>`;
+  s += lab(`n₁ = ${n1.toFixed(2)}`, 12, 22) + lab(`n₂ = ${n2.toFixed(2)}`, 12, H - 12) + lab('incident', ix, iy - 8, 'middle') + lab('reflected', cx + L * sn, cy - L * cs - 8, 'middle') + lab('normal', cx + 6, cy - L + 14);
+  if (rad >= 0) { const st2 = eta * sn; s += lab('refracted', cx + L * st2 + (st2 > 0.8 ? -10 : 6), cy + Math.sqrt(rad) * L - 6, st2 > 0.8 ? 'end' : 'start'); }
+  svg.innerHTML = s;
+  const deg = v => (v * 180 / Math.PI).toFixed(1) + '°';
+  $('lawtxt').textContent = rad >= 0
+    ? `θr = θi = ${deg(th)}; θt = ${deg(Math.asin(eta * sn))}.`
+    : `Total internal reflection: θi = ${deg(th)} exceeds the critical angle θc = ${deg(Math.asin(n2 / n1))}. All light is reflected.`;
+}
+['thi', 'n1', 'n2'].forEach(id => $(id).addEventListener('input', drawLaw));
+
+const ro = new ResizeObserver(() => { drawAll(); drawLaw(); }); document.querySelectorAll('.fig').forEach(el => ro.observe(el));
+(document.fonts ? document.fonts.ready : Promise.resolve()).then(() => { run(); spin(); });
+}
+</script>
+</body>
+</html>

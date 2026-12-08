@@ -86,7 +86,7 @@ their work might bear'
 <br>
 As a part of the <a href="https://www.win.tue.nl/~martijna/Optics/">Computational Illumination Optics</a> group,  I currently focus on <u>inverse optical design</u>.
 <ul> 
-<li> The problem is to design an optical system that transports light energy distribution <i>f</i> at source to <i>g</i> at target</li>
+<li> The problem is to <a href="/Research/CO/index.html"> design an optical system that transports light</a> energy distribution <i>f</i> at source to <i>g</i> at target</li>
 
 
 <li> Fundamentally it is an optimal transport problem, but much much harder (as is real life 😉)</li>
